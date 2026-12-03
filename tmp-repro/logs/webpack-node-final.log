@@ -1,0 +1,8 @@
+(node:195832) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+asset index.cli.js 1.17 MiB [emitted] (name: index.cli) 1 related asset
+asset index.js 1.11 MiB [emitted] (name: index) 1 related asset
+hidden modules 1.17 MiB (javascript) 88 bytes (runtime) 367 modules
+webpack 5.102.1 compiled successfully in 6399 ms
+NODE_WEBPACK_EXIT=0

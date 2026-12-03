@@ -1,0 +1,30 @@
+(node:166884) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+> javascript-obfuscator@5.11.0 webpack:prod
+> webpack --config ./webpack/webpack.node.config.js --config ./webpack/webpack.browser.config.js --mode production
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+asset index.cli.js 1.16 MiB [emitted] (name: index.cli) 1 related asset
+asset index.js 1.11 MiB [emitted] (name: index) 1 related asset
+hidden modules 1.17 MiB (javascript) 88 bytes (runtime) 366 modules
+webpack 5.102.1 compiled successfully in 24799 ms
+
+assets by status 1.61 MiB [cached] 1 asset
+hidden modules 3.95 MiB (javascript) 1.25 KiB (runtime) 892 modules
+
+ERROR in /srv/fb2/mei8085/0737-javascript-obfuscator-4-9bfcc79b/tmp-repro/gen-fuzz.ts
+121:74-78
+[tsl] ERROR in /srv/fb2/mei8085/0737-javascript-obfuscator-4-9bfcc79b/tmp-repro/gen-fuzz.ts(121,75)
+      TS2322: Type 'BlockStatement' is not assignable to type 'TNodeWithLexicalScope'.
+  Type 'BlockStatement' is missing the following properties from type 'ArrowFunctionExpression': expression, params
+ts-loader-default_e3b0c44298fc1c14
+
+ERROR in /srv/fb2/mei8085/0737-javascript-obfuscator-4-9bfcc79b/tmp-repro/repro.ts
+11:10-15
+[tsl] ERROR in /srv/fb2/mei8085/0737-javascript-obfuscator-4-9bfcc79b/tmp-repro/repro.ts(11,11)
+      TS6196: 'ICase' is declared but never used.
+ts-loader-default_e3b0c44298fc1c14
+
+webpack 5.102.1 compiled with 2 errors in 31703 ms
+WEBPACK_EXIT=1

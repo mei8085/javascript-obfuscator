@@ -16,6 +16,7 @@ import ReservedDomProperties from '../../../constants/ReservedDomProperties.json
 
 import { NodeGuards } from '../../../node/NodeGuards';
 import { NodeFactory } from '../../../node/NodeFactory';
+import { ReservedNamesMatcher } from '../../../utils/ReservedNamesMatcher';
 
 @injectable()
 export class RenamePropertiesReplacer implements IRenamePropertiesReplacer {
@@ -56,6 +57,13 @@ export class RenamePropertiesReplacer implements IRenamePropertiesReplacer {
     private readonly options: IOptions;
 
     /**
+     * Compiled `reservedNames` patterns used to keep matching property names untouched.
+     *
+     * @type {ReservedNamesMatcher}
+     */
+    private readonly reservedNamesMatcher: ReservedNamesMatcher;
+
+    /**
      * @param {TIdentifierNamesGeneratorFactory} identifierNamesGeneratorFactory
      * @param {IPropertyIdentifierNamesCacheStorage} propertyIdentifierNamesCacheStorage
      * @param {IOptions} options
@@ -70,6 +78,7 @@ export class RenamePropertiesReplacer implements IRenamePropertiesReplacer {
         this.identifierNamesGenerator = identifierNamesGeneratorFactory(options);
         this.propertyIdentifierNamesCacheStorage = propertyIdentifierNamesCacheStorage;
         this.options = options;
+        this.reservedNamesMatcher = new ReservedNamesMatcher(options.reservedNames);
     }
 
     /**
@@ -152,13 +161,7 @@ export class RenamePropertiesReplacer implements IRenamePropertiesReplacer {
      * @returns {boolean}
      */
     private isReservedOptionName(name: string): boolean {
-        if (!this.options.reservedNames.length) {
-            return false;
-        }
-
-        return this.options.reservedNames.some((reservedName: string) => {
-            return new RegExp(reservedName, 'g').exec(name) !== null;
-        });
+        return this.reservedNamesMatcher.matches(name);
     }
 
     /**

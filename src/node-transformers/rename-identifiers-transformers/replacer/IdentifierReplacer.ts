@@ -12,6 +12,7 @@ import { IIdentifierReplacer } from '../../../interfaces/node-transformers/renam
 import { IOptions } from '../../../interfaces/options/IOptions';
 
 import { NodeFactory } from '../../../node/NodeFactory';
+import { ReservedNamesMatcher, matchesReservedNames } from '../../../utils/ReservedNamesMatcher';
 
 @injectable()
 export class IdentifierReplacer implements IIdentifierReplacer {
@@ -36,6 +37,15 @@ export class IdentifierReplacer implements IIdentifierReplacer {
     private readonly options: IOptions;
 
     /**
+     * Compiled `reservedNames` patterns used to decide whether an original
+     * identifier must be kept untouched. Uses the same matching semantics as the
+     * identifier names generator's candidate validation.
+     *
+     * @type {ReservedNamesMatcher}
+     */
+    private readonly reservedNamesMatcher: ReservedNamesMatcher;
+
+    /**
      * @param {TIdentifierNamesGeneratorFactory} identifierNamesGeneratorFactory
      * @param {IGlobalIdentifierNamesCacheStorage} identifierNamesCacheStorage
      * @param {IOptions} options
@@ -50,6 +60,7 @@ export class IdentifierReplacer implements IIdentifierReplacer {
         this.options = options;
         this.identifierNamesCacheStorage = identifierNamesCacheStorage;
         this.identifierNamesGenerator = identifierNamesGeneratorFactory(options);
+        this.reservedNamesMatcher = new ReservedNamesMatcher(options.reservedNames);
     }
 
     /**
@@ -58,13 +69,7 @@ export class IdentifierReplacer implements IIdentifierReplacer {
      * @returns {boolean}
      */
     public static isReservedName(name: string, reservedNames: string[]): boolean {
-        if (!reservedNames.length) {
-            return false;
-        }
-
-        return reservedNames.some((reservedName: string) => {
-            return new RegExp(reservedName, 'g').exec(name) !== null;
-        });
+        return matchesReservedNames(name, reservedNames);
     }
 
     /**
@@ -77,7 +82,7 @@ export class IdentifierReplacer implements IIdentifierReplacer {
     public storeGlobalName(identifierNode: ESTree.Identifier, lexicalScopeNode: TNodeWithLexicalScope): void {
         const identifierName: string = identifierNode.name;
 
-        if (IdentifierReplacer.isReservedName(identifierName, this.options.reservedNames)) {
+        if (this.reservedNamesMatcher.matches(identifierName)) {
             return;
         }
 
@@ -104,7 +109,7 @@ export class IdentifierReplacer implements IIdentifierReplacer {
     public storeLocalName(identifierNode: ESTree.Identifier, lexicalScopeNode: TNodeWithLexicalScope): void {
         const identifierName: string = identifierNode.name;
 
-        if (IdentifierReplacer.isReservedName(identifierName, this.options.reservedNames)) {
+        if (this.reservedNamesMatcher.matches(identifierName)) {
             return;
         }
 

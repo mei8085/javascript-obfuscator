@@ -7,10 +7,19 @@ import { IGlobalIdentifierNamesCacheStorage } from '../../../interfaces/storages
 import { IOptions } from '../../../interfaces/options/IOptions';
 import { IThroughIdentifierReplacer } from '../../../interfaces/node-transformers/rename-identifiers-transformers/replacer/IThroughIdentifierReplacer';
 
+import { reservedJavaScriptIdentifierNames } from '../../../constants/ReservedJavaScriptIdentifierNames';
 import { NodeFactory } from '../../../node/NodeFactory';
+import { ReservedNamesMatcher } from '../../../utils/ReservedNamesMatcher';
 
 @injectable()
 export class ThroughIdentifierReplacer implements IThroughIdentifierReplacer {
+    /**
+     * Complete set of JavaScript reserved words that a cached replacement must not equal.
+     *
+     * @type {Set<string>}
+     */
+    private static readonly reservedWordsSet: Set<string> = new Set(reservedJavaScriptIdentifierNames);
+
     /**
      * @type {IGlobalIdentifierNamesCacheStorage}
      */
@@ -20,6 +29,14 @@ export class ThroughIdentifierReplacer implements IThroughIdentifierReplacer {
      * @type {IOptions}
      */
     private readonly options: IOptions;
+
+    /**
+     * Compiled `reservedNames` patterns used for both the original through
+     * identifier and the cached replacement name.
+     *
+     * @type {ReservedNamesMatcher}
+     */
+    private readonly reservedNamesMatcher: ReservedNamesMatcher;
 
     /**
      * @param {IGlobalIdentifierNamesCacheStorage} identifierNamesCacheStorage
@@ -32,6 +49,7 @@ export class ThroughIdentifierReplacer implements IThroughIdentifierReplacer {
     ) {
         this.identifierNamesCacheStorage = identifierNamesCacheStorage;
         this.options = options;
+        this.reservedNamesMatcher = new ReservedNamesMatcher(options.reservedNames);
     }
 
     /**
@@ -40,25 +58,26 @@ export class ThroughIdentifierReplacer implements IThroughIdentifierReplacer {
      */
     public replace(identifierNode: ESTree.Identifier): ESTree.Identifier {
         const identifierName: string = identifierNode.name;
-        const newIdentifierName: string =
-            this.options.identifierNamesCache && !this.isReservedName(identifierName)
-                ? (this.identifierNamesCacheStorage.get(identifierName) ?? identifierName)
-                : identifierName;
 
-        return NodeFactory.identifierNode(newIdentifierName);
-    }
-
-    /**
-     * @param {string} name
-     * @returns {boolean}
-     */
-    private isReservedName(name: string): boolean {
-        if (!this.options.reservedNames.length) {
-            return false;
+        // Reserved original names must always stay untouched, even when a cache
+        // mapping exists for them.
+        if (!this.options.identifierNamesCache || this.reservedNamesMatcher.matches(identifierName)) {
+            return NodeFactory.identifierNode(identifierName);
         }
 
-        return this.options.reservedNames.some((reservedName: string) => {
-            return new RegExp(reservedName, 'g').exec(name) !== null;
-        });
+        const cachedIdentifierName: string | undefined = this.identifierNamesCacheStorage.get(identifierName);
+
+        // Reuse the cached cross-file name only when it is still legal under the
+        // current reserved rules and is not a JavaScript reserved word. Otherwise
+        // fall back to the original global reference, which keeps the code valid.
+        if (
+            !cachedIdentifierName ||
+            this.reservedNamesMatcher.matches(cachedIdentifierName) ||
+            ThroughIdentifierReplacer.reservedWordsSet.has(cachedIdentifierName)
+        ) {
+            return NodeFactory.identifierNode(identifierName);
+        }
+
+        return NodeFactory.identifierNode(cachedIdentifierName);
     }
 }

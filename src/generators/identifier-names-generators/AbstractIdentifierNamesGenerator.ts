@@ -9,6 +9,8 @@ import { IRandomGenerator } from '../../interfaces/utils/IRandomGenerator';
 
 import { NodeGuards } from '../../node/NodeGuards';
 
+import { ReservedNamesMatcher } from '../../utils/ReservedNamesMatcher';
+
 @injectable()
 export abstract class AbstractIdentifierNamesGenerator implements IIdentifierNamesGenerator {
     /**
@@ -25,6 +27,13 @@ export abstract class AbstractIdentifierNamesGenerator implements IIdentifierNam
      * @type {IRandomGenerator}
      */
     protected readonly randomGenerator: IRandomGenerator;
+
+    /**
+     * Compiled `reservedNames` patterns shared by every validation path of this generator.
+     *
+     * @type {ReservedNamesMatcher}
+     */
+    protected readonly reservedNamesMatcher: ReservedNamesMatcher;
 
     /**
      * @type {Set<string>}
@@ -51,6 +60,7 @@ export abstract class AbstractIdentifierNamesGenerator implements IIdentifierNam
     ) {
         this.randomGenerator = randomGenerator;
         this.options = options;
+        this.reservedNamesMatcher = new ReservedNamesMatcher(options.reservedNames);
     }
 
     /**
@@ -151,15 +161,14 @@ export abstract class AbstractIdentifierNamesGenerator implements IIdentifierNam
     }
 
     /**
+     * Checks the name against the user-provided `reservedNames` regular expressions.
+     * Patterns are compiled once by {@link ReservedNamesMatcher}.
+     *
      * @param {string} name
      * @returns {boolean}
      */
     private isReservedName(name: string): boolean {
-        return this.options.reservedNames.length
-            ? this.options.reservedNames.some(
-                  (reservedName: string) => new RegExp(reservedName, 'g').exec(name) !== null
-              )
-            : false;
+        return this.reservedNamesMatcher.matches(name);
     }
 
     /**

@@ -5,12 +5,12 @@ import { TNodeWithLexicalScope } from '../../types/node/TNodeWithLexicalScope';
 
 import { IOptions } from '../../interfaces/options/IOptions';
 import { IRandomGenerator } from '../../interfaces/utils/IRandomGenerator';
-import { ISetUtils } from '../../interfaces/utils/ISetUtils';
 
 import { alphabetString } from '../../constants/AlphabetString';
 import { alphabetStringUppercase } from '../../constants/AlphabetStringUppercase';
 import { numbersString } from '../../constants/NumbersString';
 import { reservedIdentifierNames } from '../../constants/ReservedIdentifierNames';
+import { reservedJavaScriptIdentifierNames } from '../../constants/ReservedJavaScriptIdentifierNames';
 
 import { AbstractIdentifierNamesGenerator } from './AbstractIdentifierNamesGenerator';
 import { NodeLexicalScopeUtils } from '../../node/NodeLexicalScopeUtils';
@@ -21,11 +21,6 @@ export class MangledIdentifierNamesGenerator extends AbstractIdentifierNamesGene
     /**
      * @type {number}
      */
-    private static readonly maxRegenerationAttempts: number = 20;
-
-    /**
-     * @type {string}
-     */
     private static readonly initMangledNameCharacter: string = '9';
 
     /**
@@ -34,12 +29,23 @@ export class MangledIdentifierNamesGenerator extends AbstractIdentifierNamesGene
     private static readonly nameSequence: string[] = [...`${numbersString}${alphabetString}${alphabetStringUppercase}`];
 
     /**
-     * Reserved JS words with length of 2-4 symbols that can be possible generated with this replacer
-     * + reserved DOM names like `Set`, `Map`, `Date`, etc
+     * Names that a mangled candidate must never equal:
+     *  - the complete set of ECMAScript reserved words / reserved literals, so generated
+     *    binding names are always legal and cannot change language semantics;
+     *  - the historical short reserved words and reserved global object identifiers
+     *    (`Set`, `Map`, `Date`, etc.) that the sequential generator can reach early and
+     *    that should not shadow well-known globals.
+     *
+     * The check is an exact match against the emitted name (including any
+     * `identifiersPrefix`), while user `reservedNames` patterns are checked as
+     * unanchored regular expressions by the base validator.
      *
      * @type {Set<string>}
      */
-    private static readonly reservedNamesSet: Set<string> = new Set(reservedIdentifierNames);
+    private static readonly reservedNamesSet: Set<string> = new Set([
+        ...reservedIdentifierNames,
+        ...reservedJavaScriptIdentifierNames
+    ]);
 
     /**
      * @type {string}
@@ -57,23 +63,14 @@ export class MangledIdentifierNamesGenerator extends AbstractIdentifierNamesGene
     private readonly lastMangledNameForLabelMap: Map<string, string> = new Map();
 
     /**
-     * @type {ISetUtils}
-     */
-    private readonly setUtils: ISetUtils;
-
-    /**
      * @param {IRandomGenerator} randomGenerator
      * @param {IOptions} options
-     * @param {ISetUtils} setUtils
      */
     public constructor(
         @inject(ServiceIdentifiers.IRandomGenerator) randomGenerator: IRandomGenerator,
-        @inject(ServiceIdentifiers.IOptions) options: IOptions,
-        @inject(ServiceIdentifiers.ISetUtils) setUtils: ISetUtils
+        @inject(ServiceIdentifiers.IOptions) options: IOptions
     ) {
         super(randomGenerator, options);
-
-        this.setUtils = setUtils;
     }
 
     /**
@@ -228,6 +225,16 @@ export class MangledIdentifierNamesGenerator extends AbstractIdentifierNamesGene
     }
 
     /**
+     * Advances `previousMangledName` to the next name in the mangled sequence and
+     * returns the first candidate that passes every avoidance check.
+     *
+     * The sequence is a deterministic, monotonic enumeration over `nameSequence`
+     * (digits first, then letters). Rejected candidates (user `reservedNames`
+     * patterns, JavaScript keywords, the built-in reserved global set, names
+     * already preserved in the global set or in the validated lexical scopes) are
+     * skipped by moving to the immediate successor, so every call keeps a stable
+     * forward cursor and can never return the same name twice for the same cursor.
+     *
      * @param {string} previousMangledName
      * @param {(newIdentifierName: string) => boolean} validationFunction
      * @returns {string}
@@ -236,59 +243,15 @@ export class MangledIdentifierNamesGenerator extends AbstractIdentifierNamesGene
         previousMangledName: string,
         validationFunction?: (newIdentifierName: string) => boolean
     ): string {
-        const generateNewMangledName = (name: string, regenerationAttempt: number = 0): string => {
-            /**
-             * Attempt to decrease amount of regeneration tries because of large preserved names set
-             * When we reached the limit, we're trying to generate next mangled name based on the latest
-             * preserved name
-             */
-            if (regenerationAttempt > MangledIdentifierNamesGenerator.maxRegenerationAttempts) {
-                const lastPreservedName = this.setUtils.getLastElement(this.preservedNamesSet);
-
-                if (lastPreservedName) {
-                    return this.generateNewMangledName(lastPreservedName);
-                }
-            }
-
-            const nameSequence: string[] = this.getNameSequence();
-            const nameSequenceLength: number = nameSequence.length;
-            const nameLength: number = name.length;
-
-            const zeroSequence: (num: number) => string = (num: number): string => {
-                return '0'.repeat(num);
-            };
-
-            let index: number = nameLength - 1;
-
-            do {
-                const character: string = name[index];
-                const indexInSequence: number = nameSequence.indexOf(character);
-                const lastNameSequenceIndex: number = nameSequenceLength - 1;
-
-                if (indexInSequence !== lastNameSequenceIndex) {
-                    const previousNamePart: string = name.slice(0, index);
-                    const nextCharacter: string = nameSequence[indexInSequence + 1];
-                    const zeroSequenceLength: number = nameLength - (index + 1);
-                    const zeroSequenceCharacters: string = zeroSequence(zeroSequenceLength);
-
-                    return previousNamePart + nextCharacter + zeroSequenceCharacters;
-                }
-
-                --index;
-            } while (index >= 0);
-
-            const firstLetterCharacter: string = nameSequence[numbersString.length];
-
-            return `${firstLetterCharacter}${zeroSequence(nameLength)}`;
-        };
-
         let identifierName: string = previousMangledName;
-        let isValidIdentifierName: boolean = false;
-        let reservedNameAttempts: number = 0;
+        let validationAttempts: number = 0;
 
-        do {
-            identifierName = generateNewMangledName(identifierName);
+        for (;;) {
+            identifierName = this.getNextMangledName(identifierName);
 
+            // Fast rejection for names already used globally or blocked by the
+            // built-in keyword / reserved-global set. The scope- and prefix-aware
+            // validation below remains the source of truth.
             if (
                 this.preservedNamesSet.has(identifierName) ||
                 MangledIdentifierNamesGenerator.reservedNamesSet.has(identifierName)
@@ -296,15 +259,59 @@ export class MangledIdentifierNamesGenerator extends AbstractIdentifierNamesGene
                 continue;
             }
 
-            isValidIdentifierName = validationFunction?.(identifierName) ?? this.isValidIdentifierName(identifierName);
+            const isValidIdentifierName: boolean =
+                validationFunction?.(identifierName) ?? this.isValidIdentifierName(identifierName);
 
-            if (!isValidIdentifierName) {
-                this.checkGenerationAttempts(reservedNameAttempts);
-                reservedNameAttempts++;
+            if (isValidIdentifierName) {
+                return identifierName;
             }
-        } while (!isValidIdentifierName);
 
-        return identifierName;
+            this.checkGenerationAttempts(validationAttempts);
+            validationAttempts++;
+        }
+    }
+
+    /**
+     * Returns the immediate successor of `name` in the mangled name sequence.
+     *
+     * The rightmost sequence character that is not the last alphabet character is
+     * incremented and every character to its right is reset to `'0'`. When every
+     * character is already the last sequence character, the name grows by one
+     * character and starts with the first letter of the sequence followed by
+     * zeroes.
+     *
+     * @param {string} name
+     * @returns {string}
+     */
+    protected getNextMangledName(name: string): string {
+        const nameSequence: string[] = this.getNameSequence();
+        const nameSequenceLength: number = nameSequence.length;
+        const nameLength: number = name.length;
+
+        const zeroSequence: (num: number) => string = (num: number): string => '0'.repeat(num);
+
+        let index: number = nameLength - 1;
+
+        do {
+            const character: string = name[index];
+            const indexInSequence: number = nameSequence.indexOf(character);
+            const lastNameSequenceIndex: number = nameSequenceLength - 1;
+
+            if (indexInSequence !== lastNameSequenceIndex) {
+                const previousNamePart: string = name.slice(0, index);
+                const nextCharacter: string = nameSequence[indexInSequence + 1];
+                const zeroSequenceLength: number = nameLength - (index + 1);
+                const zeroSequenceCharacters: string = zeroSequence(zeroSequenceLength);
+
+                return previousNamePart + nextCharacter + zeroSequenceCharacters;
+            }
+
+            --index;
+        } while (index >= 0);
+
+        const firstLetterCharacter: string = nameSequence[numbersString.length];
+
+        return `${firstLetterCharacter}${zeroSequence(nameLength)}`;
     }
 
     /**

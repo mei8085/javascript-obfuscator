@@ -1,0 +1,99 @@
+(node:191374) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+
+  Mangled identifier names stable reserved-name avoidance
+    generator invariants across patterns, seeds and scopes
+      ✔ [mangled] seed=11 patterns=[]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["b"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["b","c"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["[b|c|d|e|f]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["^a$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["^[a-z]$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["a.*"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["^_"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["[0-9]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["(a|b|c)$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["^g[0-9]+$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=11 patterns=["cache","stable"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=[]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["b"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["b","c"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["[b|c|d|e|f]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["^a$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["^[a-z]$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["a.*"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["^_"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["[0-9]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["(a|b|c)$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["^g[0-9]+$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled] seed=22 patterns=["cache","stable"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=[]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["b"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["b","c"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["[b|c|d|e|f]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["^a$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["^[a-z]$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["a.*"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["^_"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["[0-9]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["(a|b|c)$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["^g[0-9]+$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=11 patterns=["cache","stable"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=[]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["b"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["b","c"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["[b|c|d|e|f]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["^a$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["^[a-z]$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["a.*"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["^_"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["[0-9]"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["(a|b|c)$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["^g[0-9]+$"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ [mangled-shuffled] seed=22 patterns=["cache","stable"]: every generated name avoids reserved rules, keywords and scope duplicates
+      ✔ plain mangled generator keeps stable sequential avoidance with simple reserved strings
+      ✔ mangled-shuffled sequences are deterministic for a fixed non-zero seed and isolated per seed
+    end-to-end obfuscation preserves behavior and avoids reserved names
+      ✔ e2e [mangled] seed=101 patterns=[]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=101 patterns=["b"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=101 patterns=["[b|c|d|e|f]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=101 patterns=["^a$"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=101 patterns=["[0-9]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=101 patterns=["cache","stable"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=202 patterns=[]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=202 patterns=["b"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=202 patterns=["[b|c|d|e|f]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=202 patterns=["^a$"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=202 patterns=["[0-9]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=202 patterns=["cache","stable"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=303 patterns=[]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=303 patterns=["b"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=303 patterns=["[b|c|d|e|f]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=303 patterns=["^a$"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=303 patterns=["[0-9]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled] seed=303 patterns=["cache","stable"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=101 patterns=[]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=101 patterns=["b"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=101 patterns=["[b|c|d|e|f]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=101 patterns=["^a$"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=101 patterns=["[0-9]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=101 patterns=["cache","stable"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=202 patterns=[]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=202 patterns=["b"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=202 patterns=["[b|c|d|e|f]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=202 patterns=["^a$"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=202 patterns=["[0-9]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=202 patterns=["cache","stable"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=303 patterns=[]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=303 patterns=["b"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=303 patterns=["[b|c|d|e|f]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=303 patterns=["^a$"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=303 patterns=["[0-9]"]: code stays executable and generated names obey reserved rules
+      ✔ e2e [mangled-shuffled] seed=303 patterns=["cache","stable"]: code stays executable and generated names obey reserved rules
+    identifier names cache reuse with reserved names
+      ✔ reuses cached global names across two obfuscations while honoring reserved originals
+
+
+  87 passing (584ms)
+
