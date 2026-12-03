@@ -6,6 +6,7 @@ import * as ESTree from 'estree';
 import { TNodeWithStatements } from '../../../types/node/TNodeWithStatements';
 import { TObjectExpressionKeysTransformerCustomNodeFactory } from '../../../types/container/custom-nodes/TObjectExpressionKeysTransformerCustomNodeFactory';
 import { IObjectExpressionExtractorResult } from '../../../interfaces/node-transformers/converting-transformers/object-expression-extractors/IObjectExpressionExtractorResult';
+import { IObjectExpressionHostDeclaration } from '../../../interfaces/node-transformers/converting-transformers/object-expression-extractors/IObjectExpressionHostDeclaration';
 import { TStatement } from '../../../types/node/TStatement';
 
 import { ICustomNode } from '../../../interfaces/custom-nodes/ICustomNode';
@@ -61,18 +62,36 @@ export class ObjectExpressionToVariableDeclarationExtractor implements IObjectEx
         objectExpressionNode: ESTree.ObjectExpression,
         hostStatement: ESTree.Statement
     ): IObjectExpressionExtractorResult {
-        return this.transformObjectExpressionToVariableDeclaration(objectExpressionNode, hostStatement);
+        // Stage 1: construct the detached host variable declaration without mutating the AST
+        const hostDeclaration: IObjectExpressionHostDeclaration = this.constructHostDeclaration(objectExpressionNode);
+
+        // Stage 2: insert the host declaration before the original host statement
+        this.insertHostDeclaration(hostDeclaration, hostStatement);
+
+        return {
+            nodeToReplace: hostDeclaration.hostIdentifierNode,
+            objectExpressionHostStatement: hostDeclaration.hostStatement,
+            objectExpressionNode: hostDeclaration.objectExpressionNode
+        };
     }
 
     /**
+     * Construction stage.
+     *
+     * Builds a new variable declaration hosting the same properties as the
+     * original object expression and extracts the identifier and object
+     * expression nodes the next pipeline stage works with.
+     *
+     * The returned structure contains detached nodes only: nothing is inserted
+     * into the AST and no `parentNode` is updated at this point.
+     *
      * @param {ObjectExpression} objectExpressionNode
-     * @param {Statement} hostStatement
-     * @returns {Node}
+     * @returns {IObjectExpressionHostDeclaration}
      */
-    private transformObjectExpressionToVariableDeclaration(
-        objectExpressionNode: ESTree.ObjectExpression,
-        hostStatement: ESTree.Statement
-    ): IObjectExpressionExtractorResult {
+    private constructHostDeclaration(
+        objectExpressionNode: ESTree.ObjectExpression
+    ): IObjectExpressionHostDeclaration {
+        const hostStatement: ESTree.Statement = NodeStatementUtils.getRootStatementOfNode(objectExpressionNode);
         const hostNodeWithStatements: TNodeWithStatements = NodeStatementUtils.getScopeOfNode(hostStatement);
         const lexicalScopeNode: TNodeWithLexicalScope | null = NodeGuards.isNodeWithLexicalScope(hostNodeWithStatements)
             ? hostNodeWithStatements
@@ -82,30 +101,37 @@ export class ObjectExpressionToVariableDeclarationExtractor implements IObjectEx
             throw new Error('Cannot find lexical scope node for the host statement node');
         }
 
-        const properties: (ESTree.Property | ESTree.SpreadElement)[] = objectExpressionNode.properties;
-
-        const newObjectExpressionHostStatement: ESTree.VariableDeclaration = this.getObjectExpressionHostNode(
+        const hostVariableDeclaration: ESTree.VariableDeclaration = this.createHostVariableDeclaration(
             lexicalScopeNode,
-            properties
-        );
-        const statementsToInsert: TStatement[] = [newObjectExpressionHostStatement];
-
-        NodeAppender.insertBefore(hostNodeWithStatements, statementsToInsert, hostStatement);
-        NodeUtils.parentizeAst(newObjectExpressionHostStatement);
-        NodeUtils.parentizeNode(newObjectExpressionHostStatement, hostNodeWithStatements);
-
-        const newObjectExpressionIdentifier: ESTree.Identifier = this.getObjectExpressionIdentifierNode(
-            newObjectExpressionHostStatement
-        );
-        const newObjectExpressionNode: ESTree.ObjectExpression = this.getObjectExpressionNode(
-            newObjectExpressionHostStatement
+            objectExpressionNode.properties
         );
 
         return {
-            nodeToReplace: newObjectExpressionIdentifier,
-            objectExpressionHostStatement: newObjectExpressionHostStatement,
-            objectExpressionNode: newObjectExpressionNode
+            hostStatement: hostVariableDeclaration,
+            hostIdentifierNode: this.getObjectExpressionIdentifierNode(hostVariableDeclaration),
+            objectExpressionNode: this.getObjectExpressionNode(hostVariableDeclaration)
         };
+    }
+
+    /**
+     * Insertion stage.
+     *
+     * Places the constructed host variable declaration before the original host
+     * statement and parentizes the inserted nodes.
+     *
+     * @param {IObjectExpressionHostDeclaration} hostDeclaration
+     * @param {Statement} hostStatement
+     */
+    private insertHostDeclaration(
+        hostDeclaration: IObjectExpressionHostDeclaration,
+        hostStatement: ESTree.Statement
+    ): void {
+        const hostNodeWithStatements: TNodeWithStatements = NodeStatementUtils.getScopeOfNode(hostStatement);
+        const statementsToInsert: TStatement[] = [hostDeclaration.hostStatement];
+
+        NodeAppender.insertBefore(hostNodeWithStatements, statementsToInsert, hostStatement);
+        NodeUtils.parentizeAst(hostDeclaration.hostStatement);
+        NodeUtils.parentizeNode(hostDeclaration.hostStatement, hostNodeWithStatements);
     }
 
     /**
@@ -113,7 +139,7 @@ export class ObjectExpressionToVariableDeclarationExtractor implements IObjectEx
      * @param {(Property | SpreadElement)[]} properties
      * @returns {VariableDeclaration}
      */
-    private getObjectExpressionHostNode(
+    private createHostVariableDeclaration(
         lexicalScopeNode: TNodeWithLexicalScope,
         properties: (ESTree.Property | ESTree.SpreadElement)[]
     ): ESTree.VariableDeclaration {

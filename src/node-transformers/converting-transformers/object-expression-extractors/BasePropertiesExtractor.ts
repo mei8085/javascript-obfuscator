@@ -4,6 +4,11 @@ import * as ESTree from 'estree';
 
 import { TNodeWithStatements } from '../../../types/node/TNodeWithStatements';
 import { IObjectExpressionExtractorResult } from '../../../interfaces/node-transformers/converting-transformers/object-expression-extractors/IObjectExpressionExtractorResult';
+import {
+    IObjectExpressionNestedExtractionPlan,
+    IObjectExpressionPropertiesExtractionPlan,
+    IObjectExpressionPropertyExtract
+} from '../../../interfaces/node-transformers/converting-transformers/object-expression-extractors/IObjectExpressionPropertiesExtractionPlan';
 
 import { IObjectExpressionExtractor } from '../../../interfaces/node-transformers/converting-transformers/object-expression-extractors/IObjectExpressionExtractor';
 
@@ -59,6 +64,14 @@ export class BasePropertiesExtractor implements IObjectExpressionExtractor {
     }
 
     /**
+     * Decides which expression form is used as the property part of the
+     * computed member expression:
+     *
+     * - a `Literal` node for non-computed keys and computed literal keys
+     *   (`foo: 1` and `['foo']: 1` both produce `object['foo'] = 1`)
+     * - an `Identifier` node for computed identifier keys
+     *   (`[foo]: 1` produces `object[foo] = 1`)
+     *
      * @param {Property} property
      * @returns {boolean}
      */
@@ -89,7 +102,7 @@ export class BasePropertiesExtractor implements IObjectExpressionExtractor {
         const hostNode: ESTree.Node | undefined = objectExpressionNode.parentNode;
 
         if (hostNode && NodeGuards.isVariableDeclaratorNode(hostNode) && NodeGuards.isIdentifierNode(hostNode.id)) {
-            return this.transformObjectExpressionNode(objectExpressionNode, hostStatement, hostNode.id);
+            this.transformObjectExpressionNode(objectExpressionNode, hostStatement, hostNode.id);
         }
 
         return {
@@ -103,54 +116,54 @@ export class BasePropertiesExtractor implements IObjectExpressionExtractor {
      * @param {ObjectExpression} objectExpressionNode
      * @param {Statement} hostStatement
      * @param {Expression} memberExpressionHostNode
-     * @returns {IObjectExpressionExtractorResult}
      */
     private transformObjectExpressionNode(
         objectExpressionNode: ESTree.ObjectExpression,
         hostStatement: ESTree.Statement,
         memberExpressionHostNode: ESTree.Expression
-    ): IObjectExpressionExtractorResult {
-        const properties: (ESTree.Property | ESTree.SpreadElement)[] = objectExpressionNode.properties;
-        const [expressionStatements, removablePropertyIds]: [ESTree.ExpressionStatement[], number[]] =
-            this.extractPropertiesToExpressionStatements(properties, hostStatement, memberExpressionHostNode);
+    ): void {
+        // Stage 1: collect properties into an extraction plan without mutating the AST
+        const extractionPlan: IObjectExpressionPropertiesExtractionPlan = this.collectPropertiesExtractionPlan(
+            objectExpressionNode,
+            hostStatement,
+            memberExpressionHostNode
+        );
 
-        const hostNodeWithStatements: TNodeWithStatements = NodeStatementUtils.getScopeOfNode(hostStatement);
-
-        this.filterExtractedObjectExpressionProperties(objectExpressionNode, removablePropertyIds);
-        NodeAppender.insertAfter(hostNodeWithStatements, expressionStatements, hostStatement);
-        // Only parentize the newly inserted statements, not the entire scope
-        expressionStatements.forEach((statement) => {
-            NodeUtils.parentizeAst(statement);
-            NodeUtils.parentizeNode(statement, hostNodeWithStatements);
-        });
-
-        return {
-            nodeToReplace: objectExpressionNode,
-            objectExpressionHostStatement: hostStatement,
-            objectExpressionNode: objectExpressionNode
-        };
+        // Stage 2: apply the plan - mutate the AST, insert statements and parentize them
+        this.applyPropertiesExtractionPlan(extractionPlan, objectExpressionNode, hostStatement, memberExpressionHostNode);
     }
 
     /**
-     * @param {(Property | SpreadElement)[]} properties
+     * Collection stage.
+     *
+     * Reads object expression properties and decides:
+     * - which properties are eligible for extraction (and which stay in the object
+     *   and keep working by their original runtime rules)
+     * - what expression form each extracted member expression gets
+     * - how nested object expressions are extracted
+     *
+     * The method only builds detached AST nodes. It does not modify the object
+     * expression, does not insert statements and does not change any `parentNode`.
+     *
+     * @param {ObjectExpression} objectExpressionNode
      * @param {Statement} hostStatement
      * @param {Expression} memberExpressionHostNode
-     * @returns {[ExpressionStatement[], number[]]}
+     * @returns {IObjectExpressionPropertiesExtractionPlan}
      */
-    private extractPropertiesToExpressionStatements(
-        properties: (ESTree.Property | ESTree.SpreadElement)[],
+    private collectPropertiesExtractionPlan(
+        objectExpressionNode: ESTree.ObjectExpression,
         hostStatement: ESTree.Statement,
         memberExpressionHostNode: ESTree.Expression
-    ): [ESTree.ExpressionStatement[], number[]] {
+    ): IObjectExpressionPropertiesExtractionPlan {
+        const properties: (ESTree.Property | ESTree.SpreadElement)[] = objectExpressionNode.properties;
         const propertiesLength: number = properties.length;
-        const expressionStatements: ESTree.ExpressionStatement[] = [];
-        const removablePropertyIds: number[] = [];
+        const extracts: IObjectExpressionPropertyExtract[] = [];
 
         // have to iterate in the reversed order to fast check spread elements and break iteration on them
         for (let i: number = propertiesLength - 1; i >= 0; i--) {
             const property: ESTree.Property | ESTree.SpreadElement = properties[i];
 
-            // spread element
+            // spread element: it and every property before it keep their original runtime rules
             if (NodeGuards.isSpreadElementNode(property)) {
                 break;
             }
@@ -166,46 +179,99 @@ export class BasePropertiesExtractor implements IObjectExpressionExtractor {
                 continue;
             }
 
-            /**
-             * Stage 1: extract property node key names
-             */
             const propertyKeyName: string | null = BasePropertiesExtractor.getPropertyNodeKeyName(property);
 
+            // computed keys that are not literal/identifier (e.g. member expression) stay in the object
             if (!propertyKeyName) {
                 continue;
             }
 
-            /**
-             * Stage 2: creating new expression statement node with member expression based on removed property
-             */
+            const nestedExtractionPlan: IObjectExpressionNestedExtractionPlan | null =
+                NodeGuards.isObjectExpressionNode(property.value)
+                    ? {
+                          objectExpressionNode: property.value,
+                          extractionPlan: this.collectPropertiesExtractionPlan(
+                              property.value,
+                              hostStatement,
+                              // replaced during the application stage with the actual member expression node
+                              memberExpressionHostNode
+                          )
+                      }
+                    : null;
+
             const shouldCreateLiteralNode: boolean = BasePropertiesExtractor.shouldCreateLiteralNode(property);
-            const memberExpressionProperty: ESTree.Expression = shouldCreateLiteralNode
+            const memberPropertyNode: ESTree.Expression = shouldCreateLiteralNode
                 ? NodeFactory.literalNode(propertyKeyName)
                 : NodeFactory.identifierNode(propertyKeyName);
+
+            extracts.unshift({
+                propertyIndex: i,
+                propertyNode: property,
+                memberPropertyNode,
+                propertyValueNode: propertyValue,
+                nestedExtractionPlan
+            });
+        }
+
+        return { extracts };
+    }
+
+    /**
+     * Application stage.
+     *
+     * Consumes the extraction plan produced by the collection stage and owns
+     * all AST mutations:
+     * - building and inserting assignment expression statements
+     * - removing extracted properties from the object expression
+     * - processing nested object expression extraction plans
+     * - parentizing the inserted statements
+     *
+     * @param {IObjectExpressionPropertiesExtractionPlan} extractionPlan
+     * @param {ObjectExpression} objectExpressionNode
+     * @param {Statement} hostStatement
+     * @param {Expression} memberExpressionHostNode
+     */
+    private applyPropertiesExtractionPlan(
+        extractionPlan: IObjectExpressionPropertiesExtractionPlan,
+        objectExpressionNode: ESTree.ObjectExpression,
+        hostStatement: ESTree.Statement,
+        memberExpressionHostNode: ESTree.Expression
+    ): void {
+        const expressionStatements: ESTree.ExpressionStatement[] = [];
+        const removablePropertyIds: number[] = [];
+
+        for (const extract of extractionPlan.extracts) {
             const memberExpressionNode: ESTree.MemberExpression = NodeFactory.memberExpressionNode(
                 memberExpressionHostNode,
-                memberExpressionProperty,
+                extract.memberPropertyNode,
                 true
             );
             const expressionStatementNode: ESTree.ExpressionStatement = NodeFactory.expressionStatementNode(
-                NodeFactory.assignmentExpressionNode('=', memberExpressionNode, propertyValue)
+                NodeFactory.assignmentExpressionNode('=', memberExpressionNode, extract.propertyValueNode)
             );
 
-            /**
-             * Stage 3: recursively processing nested object expressions
-             */
-            if (NodeGuards.isObjectExpressionNode(property.value)) {
-                this.transformObjectExpressionNode(property.value, hostStatement, memberExpressionNode);
+            if (extract.nestedExtractionPlan) {
+                this.applyPropertiesExtractionPlan(
+                    extract.nestedExtractionPlan.extractionPlan,
+                    extract.nestedExtractionPlan.objectExpressionNode,
+                    hostStatement,
+                    memberExpressionNode
+                );
             }
 
-            /**
-             * Stage 4: filling arrays
-             */
-            expressionStatements.unshift(expressionStatementNode);
-            removablePropertyIds.unshift(i);
+            expressionStatements.push(expressionStatementNode);
+            removablePropertyIds.push(extract.propertyIndex);
         }
 
-        return [expressionStatements, removablePropertyIds];
+        const hostNodeWithStatements: TNodeWithStatements = NodeStatementUtils.getScopeOfNode(hostStatement);
+
+        this.filterExtractedObjectExpressionProperties(objectExpressionNode, removablePropertyIds);
+        NodeAppender.insertAfter(hostNodeWithStatements, expressionStatements, hostStatement);
+        // Only parentize the newly inserted statements, not the entire scope
+        expressionStatements.forEach((statement) => {
+            NodeUtils.parentizeAst(statement);
+            NodeUtils.parentizeNode(statement, hostNodeWithStatements);
+        });
     }
 
     /**
