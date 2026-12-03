@@ -4,6 +4,7 @@ import { ServiceIdentifiers } from '../../ServiceIdentifiers';
 import { TCustomCodeHelperGroupStorage } from '../../../types/storages/TCustomCodeHelperGroupStorage';
 
 import { IControlFlowStorage } from '../../../interfaces/storages/control-flow-transformers/IControlFlowStorage';
+import { IControlFlowStorageIdsRegistry } from '../../../interfaces/storages/control-flow-transformers/IControlFlowStorageIdsRegistry';
 import { IGlobalIdentifierNamesCacheStorage } from '../../../interfaces/storages/identifier-names-cache/IGlobalIdentifierNamesCacheStorage';
 import { ILiteralNodesCacheStorage } from '../../../interfaces/storages/string-array-transformers/ILiteralNodesCacheStorage';
 import { IPropertyIdentifierNamesCacheStorage } from '../../../interfaces/storages/identifier-names-cache/IPropertyIdentifierNamesCacheStorage';
@@ -14,6 +15,7 @@ import { IVisitedLexicalScopeNodesStackStorage } from '../../../interfaces/stora
 import { ControlFlowStorage } from '../../../enums/storages/ControlFlowStorage';
 
 import { CustomCodeHelperGroupStorage } from '../../../storages/custom-code-helpers/CustomCodeHelperGroupStorage';
+import { ControlFlowStorageIdsRegistry } from '../../../storages/control-flow-transformers/ControlFlowStorageIdsRegistry';
 import { FunctionControlFlowStorage } from '../../../storages/control-flow-transformers/FunctionControlFlowStorage';
 import { GlobalIdentifierNamesCacheStorage } from '../../../storages/identifier-names-cache/GlobalIdentifierNamesCacheStorage';
 import { LiteralNodesCacheStorage } from '../../../storages/string-array-transformers/LiteralNodesCacheStorage';
@@ -24,6 +26,12 @@ import { StringArrayStorage } from '../../../storages/string-array-transformers/
 import { VisitedLexicalScopeNodesStackStorage } from '../../../storages/string-array-transformers/VisitedLexicalScopeNodesStackStorage';
 
 export const storagesModule: ContainerModule = new ContainerModule((options: ContainerModuleLoadOptions) => {
+    // control flow storage identifiers registry
+    options
+        .bind<IControlFlowStorageIdsRegistry>(ServiceIdentifiers.IControlFlowStorageIdsRegistry)
+        .to(ControlFlowStorageIdsRegistry)
+        .inSingletonScope();
+
     // storages
     options
         .bind<TCustomCodeHelperGroupStorage>(ServiceIdentifiers.TCustomNodeGroupStorage)

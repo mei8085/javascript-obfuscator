@@ -310,5 +310,68 @@ describe('FunctionControlFlowTransformer', function () {
                 });
             });
         });
+
+        describe('Variant #9 - unique storage identifiers on a shared host scope', () => {
+            const samplesCount: number = 50;
+            const siblingFunctionsCount: number = 40;
+
+            const code: string = `
+                function outer() {
+                    ${Array.from(
+                        { length: siblingFunctionsCount },
+                        (_, index: number) => `function f${index}() { return ${index} + 1; }`
+                    ).join('\n')}
+                    return ${Array.from(
+                        { length: siblingFunctionsCount },
+                        (_, index: number) => `f${index}()`
+                    ).join(' + ')};
+                }
+                return outer();
+            `;
+            const expectedResult: number = Array.from(
+                { length: siblingFunctionsCount },
+                (_, index: number) => index + 1
+            ).reduce((sum: number, value: number) => sum + value, 0);
+
+            const storageDeclarationRegExp: RegExp = new RegExp(
+                `(?:var|const) (${variableMatch}) *= *\\{`,
+                'g'
+            );
+
+            let failures: number = 0;
+
+            before(() => {
+                for (let i = 0; i < samplesCount; i++) {
+                    const obfuscatedCode: string = JavaScriptObfuscator.obfuscate(code, {
+                        ...NO_ADDITIONAL_NODES_PRESET,
+                        controlFlowFlattening: true,
+                        controlFlowFlatteningThreshold: 1,
+                        seed: i + 1
+                    }).getObfuscatedCode();
+
+                    const storageIdentifiers: string[] = [...obfuscatedCode.matchAll(storageDeclarationRegExp)].map(
+                        (match: RegExpMatchArray) => match[1]
+                    );
+                    const hasDuplicateIdentifier: boolean =
+                        new Set(storageIdentifiers).size !== storageIdentifiers.length;
+
+                    let result: unknown;
+
+                    try {
+                        result = new Function(obfuscatedCode)();
+                    } catch {
+                        result = undefined;
+                    }
+
+                    if (hasDuplicateIdentifier || result !== expectedResult) {
+                        failures++;
+                    }
+                }
+            });
+
+            it('should never declare two control flow storages with the same identifier and keep the code executable', () => {
+                assert.equal(failures, 0);
+            });
+        });
     });
 });

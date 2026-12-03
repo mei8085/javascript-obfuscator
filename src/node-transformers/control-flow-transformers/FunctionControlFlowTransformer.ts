@@ -218,18 +218,61 @@ export class FunctionControlFlowTransformer extends AbstractNodeTransformer {
     }
 
     /**
+     * Defines a scope for the control flow storage node.
+     *
+     * Every returned node is an ancestor of the transformed function body, so every reference
+     * to the storage object stays inside a scope where the declaration is reachable.
+     *
+     * The selection keeps the historical randomized distribution of hosts between the block
+     * scope of the function and the block scopes of its enclosing functions, while explicitly
+     * guaranteeing the function own block scope as a reachable degenerate fallback for shallow
+     * functions. When a storage is already attached to the selected host, it is reused, which
+     * is what lets nested and sibling functions share one storage object.
+     *
      * @param {BlockStatement} functionNodeBody
      * @returns {TNodeWithStatements}
      */
     protected getHostNode(functionNodeBody: ESTree.BlockStatement): TNodeWithStatements {
+        const hostNodeCandidates: TNodeWithStatements[] = this.getHostNodeCandidates(functionNodeBody);
+
+        // The single-candidate case (a function without any eligible enclosing block scope)
+        // must not consume the random generator: returning directly preserves the historical
+        // RNG sequence and therefore the deterministic per-seed obfuscation output.
+        if (hostNodeCandidates.length === 1) {
+            return hostNodeCandidates[0];
+        }
+
+        return this.randomGenerator.getRandomGenerator().pickone(hostNodeCandidates);
+    }
+
+    /**
+     * Returns all scopes where the control flow storage node may be declared while staying
+     * reachable from the transformed function.
+     *
+     * `getParentNodesWithStatements` walks up from the function body and collects the lexical
+     * block scopes that enclose it (the function own block scope first), ending with the
+     * program node. Only those enclosing scopes are valid hosts, because a declaration placed
+     * in any of them is reachable from the whole function body. The program node is removed,
+     * since control flow storage is never attached to the root, and the remaining candidates
+     * are bounded by `hostNodeSearchMaxDepth`.
+     *
+     * For a shallow function whose only enclosing lexical scope is the program node, the
+     * function own block scope is returned directly as the guaranteed degenerate fallback.
+     *
+     * @param {BlockStatement} functionNodeBody
+     * @returns {TNodeWithStatements[]}
+     */
+    protected getHostNodeCandidates(functionNodeBody: ESTree.BlockStatement): TNodeWithStatements[] {
         const blockScopesOfNode: TNodeWithStatements[] =
             NodeStatementUtils.getParentNodesWithStatements(functionNodeBody);
 
         if (blockScopesOfNode.length === 1) {
-            return functionNodeBody;
-        } else {
-            blockScopesOfNode.pop();
+            return [functionNodeBody];
         }
+
+        // The last entry is the program (root) node. Control flow storage is never attached to
+        // the program node, so it is not an eligible host candidate.
+        blockScopesOfNode.pop();
 
         if (blockScopesOfNode.length > FunctionControlFlowTransformer.hostNodeSearchMinDepth) {
             blockScopesOfNode.splice(0, FunctionControlFlowTransformer.hostNodeSearchMinDepth);
@@ -239,7 +282,7 @@ export class FunctionControlFlowTransformer extends AbstractNodeTransformer {
             blockScopesOfNode.length = FunctionControlFlowTransformer.hostNodeSearchMaxDepth;
         }
 
-        return this.randomGenerator.getRandomGenerator().pickone(blockScopesOfNode);
+        return blockScopesOfNode;
     }
 
     /**

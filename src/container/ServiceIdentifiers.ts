@@ -22,6 +22,7 @@ export enum ServiceIdentifiers {
     ICodeTransformerNamesGroupsBuilder = 'ICodeTransformerNamesGroupsBuilder',
     ICodeTransformersRunner = 'ICodeTransformersRunner',
     IControlFlowStorage = 'IControlFlowStorage',
+    IControlFlowStorageIdsRegistry = 'IControlFlowStorageIdsRegistry',
     ICryptUtils = 'ICryptUtils',
     ICryptUtilsStringArray = 'ICryptUtilsStringArray',
     ICustomCodeHelper = 'ICustomCodeHelper',
