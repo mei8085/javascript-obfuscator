@@ -66,11 +66,11 @@ export function DomainLockTemplate (): string {
                 }
             }
 
-            if (!("~" > domain)) {
+            if (location && that[document][location]) {
                 for (let d3 in that[document][location]) {
                     if (isNameVariant1([7, 101, 0, 104], d3, 8)) {
                         hostname = d3;
-                        
+
                         break;
                     }
                 }
@@ -82,27 +82,56 @@ export function DomainLockTemplate (): string {
             
             const documentDomain = that[document][domain];
             const documentLocationHostName = !!that[document][location] && that[document][location][hostname];
-            const currentDomain = documentDomain || documentLocationHostName;
-          
-            if (!currentDomain) {
+            const currentDomains = [];
+
+            if (documentDomain) {
+                currentDomains.push(documentDomain);
+            }
+
+            if (documentLocationHostName) {
+                currentDomains.push(documentLocationHostName);
+            }
+
+            if (!currentDomains.length) {
                 return;
             }
-          
-            let ok = false;
-                        
-            for (let i = 0; i < domains.length; i++) {
-                const domain = domains[i];
-                const domainNormalized = domain[0] === String.fromCharCode(46)
-                    ? domain.slice(1)
-                    : domain;
-                const position = currentDomain.length - domainNormalized.length;
-                const lastIndex = currentDomain.indexOf(domainNormalized, position);
-                const endsWith = lastIndex !== -1 && lastIndex === position;
-                
-                if (endsWith) {
-                    if (currentDomain.length == domain.length || domain.indexOf(".") === 0) {
-                        ok = true;
+
+            let ok = true;
+
+            for (let c = 0; c < currentDomains.length; c++) {
+                const currentDomain = currentDomains[c];
+                let currentDomainOk = false;
+
+                for (let i = 0; i < domains.length; i++) {
+                    const domain = domains[i];
+                    const isBaseDomainEntry = domain[0] === String.fromCharCode(46);
+                    const domainNormalized = isBaseDomainEntry
+                        ? domain.slice(1)
+                        : domain;
+
+                    if (currentDomain === domainNormalized) {
+                        currentDomainOk = true;
+
+                        break;
                     }
+
+                    if (isBaseDomainEntry) {
+                        const position = currentDomain.length - domain.length;
+                        const lastIndex = currentDomain.indexOf(domain, position);
+                        const endsWith = lastIndex !== -1 && lastIndex === position;
+
+                        if (position > 0 && endsWith) {
+                            currentDomainOk = true;
+
+                            break;
+                        }
+                    }
+                }
+
+                if (!currentDomainOk) {
+                    ok = false;
+
+                    break;
                 }
             }
 

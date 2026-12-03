@@ -872,6 +872,135 @@ describe('DomainLockTemplate', () => {
         });
     });
 
+    describe('Variant #9: leading dot entry domain boundary', () => {
+        const domainLockRedirectUrl: string = 'about:blank';
+
+        const getTestFunc = (domainsString: string): Function => {
+            const [hiddenDomainsString, domainsStringDiff] = cryptUtils.hideString(
+                domainsString,
+                domainsString.length * 3
+            );
+
+            const [hiddenDomainLockRedirectUrl, domainLockRedirectUrlDiff] = cryptUtils.hideString(
+                domainLockRedirectUrl,
+                domainLockRedirectUrl.length * 3
+            );
+
+            return getFunctionFromTemplate(
+                {
+                    domainLockFunctionName: 'domainLockFunction',
+                    domainsStringDiff,
+                    domains: hiddenDomainsString,
+                    domainLockRedirectUrlDiff: domainLockRedirectUrlDiff,
+                    hiddenDomainLockRedirectUrl: hiddenDomainLockRedirectUrl,
+                    globalVariableTemplate: '',
+                    singleCallControllerFunctionName
+                },
+                singleCallControllerFunctionName,
+                thatThisTemplate
+            );
+        };
+
+        const getRoot = (domain?: string, hostname?: string): any => ({
+            document: {
+                domain,
+                location: hostname
+                    ? { hostname }
+                    : undefined
+            }
+        });
+
+        describe('Variant #1: domain that only ends with a similar suffix should not match', () => {
+            const domainsString: string = ['.example.com'].join(';');
+
+            it('should change document.location for `notexample.com`', () => {
+                const root: any = getRoot('notexample.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.equal(root.document.location, domainLockRedirectUrl);
+            });
+
+            it('should change document.location for `fakeexample.com`', () => {
+                const root: any = getRoot('fakeexample.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.equal(root.document.location, domainLockRedirectUrl);
+            });
+        });
+
+        describe('Variant #2: base domain itself should match', () => {
+            const domainsString: string = ['.example.com'].join(';');
+
+            it('should correctly run code inside template', () => {
+                const root: any = getRoot('example.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.isUndefined(root.document.location);
+            });
+        });
+
+        describe('Variant #3: subdomain with dot boundary should match', () => {
+            const domainsString: string = ['.example.com'].join(';');
+
+            it('should correctly run code inside template for a deep subdomain', () => {
+                const root: any = getRoot('a.b.example.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.isUndefined(root.document.location);
+            });
+        });
+
+        describe('Variant #4: non-leading dot entry should keep exact matching', () => {
+            const domainsString: string = ['example.com'].join(';');
+
+            it('should change document.location for `notexample.com`', () => {
+                const root: any = getRoot('notexample.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.equal(root.document.location, domainLockRedirectUrl);
+            });
+
+            it('should change document.location for `sub.example.com`', () => {
+                const root: any = getRoot('sub.example.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.equal(root.document.location, domainLockRedirectUrl);
+            });
+
+            it('should correctly run code inside template for exact domain', () => {
+                const root: any = getRoot('example.com', undefined);
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.isUndefined(root.document.location);
+            });
+        });
+
+        describe('Variant #5: authorization should be consistent across domain sources', () => {
+            const domainsString: string = ['.example.com'].join(';');
+
+            it('should not redirect when both `domain` and `location.hostname` are authorized', () => {
+                const root: any = getRoot('example.com', 'sub.example.com');
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.isObject(root.document.location);
+            });
+
+            it('should change document.location when `domain` is authorized but `location.hostname` is not', () => {
+                const root: any = getRoot('example.com', 'notexample.com');
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.equal(root.document.location, domainLockRedirectUrl);
+            });
+
+            it('should change document.location when `location.hostname` is authorized but `domain` is not', () => {
+                const root: any = getRoot('notexample.com', 'example.com');
+
+                assert.doesNotThrow(() => getTestFunc(domainsString).apply(root));
+                assert.equal(root.document.location, domainLockRedirectUrl);
+            });
+        });
+    });
+
     describe('Prevailing kind of variables', () => {
         const getCodeTemplate = (obfuscatedCode: string) => `
             global.document = {
